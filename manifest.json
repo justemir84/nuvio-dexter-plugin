@@ -341,7 +341,7 @@
     {
       "id": "moviesdrive",
       "name": "MoviesDrive",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "description": "MoviesDrive arşivi; HubCloud üzerinden R2 doğrudan MKV, film + dizi",
       "filename": "providers/moviesdrive.js",
       "supportedTypes": [
