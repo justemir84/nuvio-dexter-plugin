@@ -1,6 +1,6 @@
 {
   "name": "Justelemir",
-  "version": "2.4.15",
+  "version": "2.4.16",
   "description": "Dexter.pw, KMMovies, YTS, VidCloud, Mapple, Mapple 2, VAplayer, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV, DiziBal, FilmEkseni, DiziFilm, DiziMom, JustFlix, AniHub, justanime, Animexe, Anizium sağlayıcıları",
   "scrapers": [
     {
@@ -567,25 +567,6 @@
         "tr"
       ],
       "logo": "https://www.google.com/s2/favicons?domain=anizium.co&sz=128"
-    },
-    {
-      "id": "vidly",
-      "name": "Vidly",
-      "version": "1.2.0",
-      "filename": "providers/vidly.js",
-      "supportedTypes": [
-        "movie",
-        "tv"
-      ],
-      "enabled": true,
-      "hasSettings": false,
-      "formats": [
-        "m3u8"
-      ],
-      "contentLanguage": [
-        "en"
-      ],
-      "logo": "https://www.google.com/s2/favicons?domain=vidly.pro&sz=128"
     }
   ]
 }
