@@ -1,12 +1,12 @@
 {
   "name": "Justelemir",
-  "version": "2.4.11",
+  "version": "2.4.12",
   "description": "Dexter.pw, KMMovies, YTS, VidCloud, Mapple, Mapple 2, VAplayer, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV, DiziBal, FilmEkseni, DiziFilm, DiziMom, JustFlix, AniHub, justanime, Animexe, Anizium sağlayıcıları",
   "scrapers": [
     {
       "id": "dexterpw",
       "name": "Dexter.pw",
-      "version": "1.0.11",
+      "version": "1.2.0",
       "filename": "providers/dexterpw.js",
       "supportedTypes": [
         "movie",
