@@ -43,10 +43,10 @@
   function extractStreamUrl(html, mediaType) {
     if (typeof html !== "string" || !html) return null;
     var re = null;
-    if (mediaType === "tv") {
-      re = /https?:\/\/[^"'\s\\]+\/tvshows\/[^"'\s\\]+\/index\.m3u8/i;
-    } else {
+    if (mediaType === "movie") {
       re = /https?:\/\/[^"'\s\\]+\/media\/[^"'\s\\]+\/index\.m3u8/i;
+    } else {
+      re = /https?:\/\/[^"'\s\\]+\/tvshows\/[^"'\s\\]+\/index\.m3u8/i;
     }
     var m = html.match(re);
     if (m && m[0]) return m[0].replace(/\\+$/, "");
@@ -62,10 +62,10 @@
     episode = (episode == null || isNaN(episode)) ? 1 : episode;
 
     var path;
-    if (mediaType === "tv") {
-      path = "/tv/" + encodeURIComponent(tmdbId) + "/" + encodeURIComponent(season) + "/" + encodeURIComponent(episode);
-    } else {
+    if (mediaType === "movie") {
       path = "/movie/" + encodeURIComponent(tmdbId);
+    } else {
+      path = "/tv/" + encodeURIComponent(tmdbId) + "/" + encodeURIComponent(season) + "/" + encodeURIComponent(episode);
     }
 
     return fetchPage(path).then(function (html) {
