@@ -89,6 +89,56 @@
     return BASE_URL + "/" + value;
   }
 
+  function getServerId(url) {
+    var m = String(url || "").match(/\/api\/s\/(\d+)\//);
+    return m ? m[1] : null;
+  }
+
+  function fetchPassToken(serverId) {
+    if (!serverId) return Promise.resolve(null);
+    var ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36";
+    var passUrl = BASE_URL + "/api/s/" + encodeURIComponent(serverId) + "/pass.js?c=__p731x3jjr83&_=" + Date.now();
+    var g = (typeof globalThis !== "undefined") ? globalThis : this;
+    var canPlayType = function (t) { };
+    var makeElem = function (tag) {
+      var t = String(tag || "").toLowerCase();
+      return { nodeType: 1, tagName: (t === "video" ? "VIDEO" : (t === "div" ? "DIV" : t.toUpperCase())), childNodes: { length: 0 }, canPlayType: canPlayType };
+    };
+    var docElem = { nodeType: 1, nodeName: "HTML" };
+    var document = { nodeType: 9, documentElement: docElem, createElement: makeElem, visibilityState: "visible", head: {}, body: {} };
+    var navigator = { userAgent: ua };
+    var location = { href: BASE_URL + "/", origin: BASE_URL, hostname: "dexter.pw", pathname: "/", protocol: "https:", search: "" };
+    var win = { document: document, navigator: navigator, setTimeout: function () { }, self: null, location: location, top: null, parent: null, crypto: { getRandomValues: function (a) { for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); return a; } } };
+    win.self = win; win.top = win; win.parent = win;
+    try { Object.defineProperty(g, "window", { value: win, writable: true, configurable: true }); } catch (e) { g.window = win; }
+    try { Object.defineProperty(g, "document", { value: document, writable: true, configurable: true }); } catch (e) { g.document = document; }
+    try { Object.defineProperty(g, "navigator", { value: navigator, writable: true, configurable: true }); } catch (e) { /* read-only (Node); rely on existing */ }
+    var captured = null;
+    win.__p731x3jjr83 = function (tok) { captured = tok; };
+    return fetchWithTimeout(passUrl, {
+      headers: {
+        "User-Agent": ua,
+        "Accept": "*/*",
+        "Referer": BASE_URL + "/"
+      }
+    }, REQUEST_TIMEOUT).then(function (res) {
+      if (!res || !res.ok) return null;
+      return res.text();
+    }).then(function (code) {
+      if (!code) return null;
+      try {
+        // eslint-disable-next-line no-eval
+        eval(code);
+      } catch (e) {
+        console.log("[Dexter] pass.js eval error: " + (e && e.message ? e.message : e));
+      }
+      return captured;
+    }).catch(function (err) {
+      console.log("[Dexter] pass.js fetch error: " + (err && err.message ? err.message : err));
+      return null;
+    });
+  }
+
   function resolveSubUrl(baseUrl, relativeUrl) {
     if (!relativeUrl) return null;
     relativeUrl = relativeUrl.trim();
@@ -190,63 +240,71 @@
           return null;
         }
 
-        // HLS: Auto + per-variant
-        streams.push({
-          name: "Dexter - " + serverLabel + " (Auto)",
-          title: title + "\n" + detailLine(["Auto", base]),
-          url: mainUrl,
-          quality: "Auto",
-          isM3u8: true,
-          provider: "dexter",
-          type: "hls",
-          subtitles: subtitles
-        });
-
-        return fetchWithTimeout(mainUrl, {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-            "Referer": "https://dexter.pw"
+        // HLS: Auto + per-variant (pass.js token required)
+        var serverId = getServerId(mainUrl);
+        return fetchPassToken(serverId).then(function (token) {
+          var hlsUrl = mainUrl;
+          if (token) {
+            hlsUrl += (mainUrl.indexOf("?") >= 0 ? "&" : "?") + "g=" + encodeURIComponent(token);
           }
-        }, M3U8_TIMEOUT).then(function (res) {
-          if (!res.ok) return null;
-          return res.text();
-        }).then(function (text) {
-          if (!text) return null;
-          var lines = text.split(/\r?\n/);
-          var parsed = {};
-          for (var j = 0; j < lines.length; j++) {
-            var line = lines[j].trim();
-            if (line.indexOf("#EXT-X-STREAM-INF") !== 0) continue;
-            var label = "SD";
-            var bw = 0;
-            var rm = line.match(/RESOLUTION=\d+x(\d+)/i);
-            if (rm) label = qualityFromHeight(parseInt(rm[1], 10));
-            var bm = line.match(/BANDWIDTH=(\d+)/i);
-            if (bm) bw = parseInt(bm[1], 10);
-            var k = j + 1;
-            while (k < lines.length && (lines[k].trim() === "" || lines[k].trim().charAt(0) === "#")) k++;
-            if (k >= lines.length) continue;
-            var subUrl = resolveSubUrl(mainUrl, lines[k].trim());
-            if (subUrl && (!parsed[label] || bw > parsed[label].bandwidth)) {
-              parsed[label] = { url: subUrl, bandwidth: bw };
-            }
-          }
-          Object.keys(parsed).forEach(function (ql) {
-            streams.push({
-              name: "Dexter - " + ql,
-              title: title + "\n" + detailLine([ql, base]),
-              url: parsed[ql].url,
-              quality: ql,
-              isM3u8: true,
-              provider: "dexter",
-              type: "hls",
-              subtitles: subtitles
-            });
+          streams.push({
+            name: "Dexter - " + serverLabel + " (Auto)",
+            title: title + "\n" + detailLine(["Auto", base]),
+            url: hlsUrl,
+            quality: "Auto",
+            isM3u8: true,
+            provider: "dexter",
+            type: "hls",
+            subtitles: subtitles
           });
-          return null;
-        }).catch(function (err) {
-          console.log("[Dexter] M3U8 parse hatasi: " + err.message);
-          return null;
+
+          return fetchWithTimeout(hlsUrl, {
+            headers: {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36",
+              "Referer": "https://dexter.pw/",
+              "Accept": "*/*"
+            }
+          }, M3U8_TIMEOUT).then(function (res) {
+            if (!res || !res.ok) return null;
+            return res.text();
+          }).then(function (text) {
+            if (!text) return null;
+            var lines = text.split(/\r?\n/);
+            var parsed = {};
+            for (var j = 0; j < lines.length; j++) {
+              var line = lines[j].trim();
+              if (line.indexOf("#EXT-X-STREAM-INF") !== 0) continue;
+              var label = "SD";
+              var bw = 0;
+              var rm = line.match(/RESOLUTION=\d+x(\d+)/i);
+              if (rm) label = qualityFromHeight(parseInt(rm[1], 10));
+              var bm = line.match(/BANDWIDTH=(\d+)/i);
+              if (bm) bw = parseInt(bm[1], 10);
+              var k = j + 1;
+              while (k < lines.length && (lines[k].trim() === "" || lines[k].trim().charAt(0) === "#")) k++;
+              if (k >= lines.length) continue;
+              var subUrl = resolveSubUrl(hlsUrl, lines[k].trim());
+              if (subUrl && (!parsed[label] || bw > parsed[label].bandwidth)) {
+                parsed[label] = { url: subUrl, bandwidth: bw };
+              }
+            }
+            Object.keys(parsed).forEach(function (ql) {
+              streams.push({
+                name: "Dexter - " + ql,
+                title: title + "\n" + detailLine([ql, base]),
+                url: parsed[ql].url,
+                quality: ql,
+                isM3u8: true,
+                provider: "dexter",
+                type: "hls",
+                subtitles: subtitles
+              });
+            });
+            return null;
+          }).catch(function (err) {
+            console.log("[Dexter] M3U8 parse hatasi: " + (err && err.message ? err.message : err));
+            return null;
+          });
         });
       });
     });
