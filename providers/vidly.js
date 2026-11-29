@@ -57,23 +57,23 @@
   }
 
   function getStreams(tmdbId, mediaType, season, episode) {
-    mediaType = mediaType || "movie";
     season = (season == null || isNaN(season)) ? 1 : season;
     episode = (episode == null || isNaN(episode)) ? 1 : episode;
 
-    var path;
-    if (mediaType === "movie") {
-      path = "/movie/" + encodeURIComponent(tmdbId);
-    } else {
-      path = "/tv/" + encodeURIComponent(tmdbId) + "/" + encodeURIComponent(season) + "/" + encodeURIComponent(episode);
-    }
+    var moviePath = "/movie/" + encodeURIComponent(tmdbId);
+    var tvPath = "/tv/" + encodeURIComponent(tmdbId) + "/" + encodeURIComponent(season) + "/" + encodeURIComponent(episode);
 
-    return fetchPage(path).then(function (html) {
-      if (!html) return [];
-      var url = extractStreamUrl(html, mediaType);
-      if (!url) return [];
+    var results = [];
+    var seen = {};
+
+    function addFromHtml(html, mt) {
+      if (!html) return;
+      var url = extractStreamUrl(html, mt);
+      if (!url) return;
+      if (seen[url]) return;
+      seen[url] = true;
       var isHls = /\.m3u8(?:$|[?#])/i.test(url);
-      return [{
+      results.push({
         name: "Vidly",
         title: "Vidly",
         url: url,
@@ -82,9 +82,16 @@
         provider: "vidly",
         type: isHls ? "hls" : "direct",
         subtitles: []
-      }];
+      });
+    }
+
+    return Promise.all([
+      fetchPage(moviePath).then(function (html) { addFromHtml(html, "movie"); }),
+      fetchPage(tvPath).then(function (html) { addFromHtml(html, "tv"); })
+    ]).then(function () {
+      return results;
     }).catch(function (err) {
-      return [];
+      return results;
     });
   }
 
