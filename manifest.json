@@ -1,7 +1,7 @@
 {
   "name": "Justelemir",
-  "version": "2.4.16",
-  "description": "Dexter.pw, KMMovies, YTS, VidCloud, Mapple, Mapple 2, VAplayer, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV, DiziBal, FilmEkseni, DiziFilm, DiziMom, JustFlix, AniHub, justanime, Animexe, Anizium sağlayıcıları",
+  "version": "2.4.17",
+  "description": "Dexter.pw, KMMovies, YTS, VidCloud, VAplayer, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV, DiziBal, FilmEkseni, DiziFilm, DiziMom, JustFlix, AniHub, justanime, Animexe, Anizium sağlayıcıları",
   "scrapers": [
     {
       "id": "dexterpw",
@@ -70,37 +70,6 @@
       "contentLanguage": [
         "en"
       ]
-    },
-    {
-      "id": "mapple",
-      "name": "Mapple",
-      "version": "1.1.2",
-      "description": "Çok sunuculu HLS; PoW oturum doğrulama; mobil UA ile Cloudflare uyumlu",
-      "filename": "providers/mapple.js",
-      "supportedTypes": [
-        "movie",
-        "tv"
-      ],
-      "enabled": false,
-      "hasSettings": false,
-      "formats": [
-        "m3u8"
-      ],
-      "contentLanguage": [
-        "en"
-      ]
-    },
-    {
-      "id": "mapple2",
-      "name": "Mapple 2",
-      "version": "1.0.1",
-      "description": "Mapple ikinci kaynak havuzu (Hera, Apollo, Hermes vb.)",
-      "filename": "providers/mapple2.js",
-      "supportedTypes": ["movie", "tv"],
-      "enabled": false,
-      "hasSettings": false,
-      "formats": ["m3u8"],
-      "contentLanguage": ["en"]
     },
     {
       "id": "vaplayer",
