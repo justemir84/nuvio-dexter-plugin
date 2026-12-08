@@ -1,5 +1,7 @@
 const PROVIDER = "NetMirror";
-const BASE_URL = "https://net79.cc";
+// net79.cc artik net78.cc'ye 302 yapiyor; mirrorlar donuyor, sirayla denenir.
+const BASE_URLS = ["https://net78.cc", "https://net79.cc", "https://netmirrors.vip"];
+let BASE_URL = BASE_URLS[0];
 const USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36";
 const REFERER = "https://videodownloader.site/";
 const LANGS = {
@@ -34,11 +36,35 @@ async function fetchJson(url) {
     }
 }
 
+// Site artik embed-tmdb'de token istiyor: {"ok":false,"needToken":true}
+// Token, /watch-tmdb/{id} sayfasindaki player-config'in data-et alaninda.
+async function fetchEmbedToken(contentId) {
+    for (const base of BASE_URLS) {
+        try {
+            const response = await fetch(`${base}/watch-tmdb/${contentId}`, {
+                method: "GET",
+                headers: { "User-Agent": USER_AGENT, "Accept": "text/html, */*" },
+            });
+            if (!response || !response.ok) continue;
+            const html = await response.text();
+            const et = (String(html).match(/data-et="([^"]+)"/) || [])[1] || "";
+            if (et) {
+                BASE_URL = base;
+                return et;
+            }
+        } catch (error) {
+            // sonraki mirror'i dene
+        }
+    }
+    return "";
+}
+
 function getTier(height) {
     const pixels = Number(height) || 0;
     if (pixels >= 2160) return 2160;
     if (pixels >= 1080 && pixels < 1440) return 1080;
     if (pixels >= 720 && pixels < 1080) return 720;
+    // 480p ve alti filtrelenir: 720p altindaki tier 0 doner, extractStreams eler.
     return 0;
 }
 
@@ -58,8 +84,8 @@ function formatFileSize(bytes) {
 
 function selectDubVariants(payload) {
     const preferred = ["Hindi", "Bengali", "Tamil", "Telugu", "Malayalam", "Kannada", "Urdu", "Punjabi", "Gujarati", "Marathi"];
-    const rank = (langUSER_AGENTge) => {
-        const index = preferred.indexOf(langUSER_AGENTge);
+    const rank = (language) => {
+        const index = preferred.indexOf(language);
         return index < 0 ? preferred.length : index;
     };
 
@@ -68,18 +94,19 @@ function selectDubVariants(payload) {
         .map((variant) => ({
             subjectId: String(variant.dubSubjectId || ""),
             detailPath: String(variant.detailPath || ""),
-            langUSER_AGENTge: (String(variant.langUSER_AGENTge || "").trim().match(/^(.*)\s+dub$/i)?.[1] ?? "")
+            // API alani "language" (or. "Hindi dub"); eski dosyada bozulan "langUSER_AGENTge" okunuyordu.
+            language: (String(variant.language || "").trim().match(/^(.*)\s+dub$/i)?.[1] ?? "")
                 .split(/[\s+,&\/|.:;_()\[\]{}-]+/)
                 .map((token) => LANGS[token.toLowerCase()])
                 .find(Boolean),
         }))
-        .filter((variant) => variant.subjectId && variant.detailPath && variant.langUSER_AGENTge)
-        .sort((left, right) => rank(left.langUSER_AGENTge) - rank(right.langUSER_AGENTge))
+        .filter((variant) => variant.subjectId && variant.detailPath && variant.language)
+        .sort((left, right) => rank(left.language) - rank(right.language))
         .filter((variant, index, all) => all.findIndex((other) => other.subjectId === variant.subjectId) === index)
         .slice(0, 4);
 }
 
-function extractStreams(payload, langUSER_AGENTge) {
+function extractStreams(payload, language) {
     if (!payload || payload.ok !== true) return [];
 
     const entries = list(payload.streams)
@@ -91,7 +118,7 @@ function extractStreams(payload, langUSER_AGENTge) {
         .map((entry) => ({
             url: String(entry.url || ""),
             tier: getTier(entry.height),
-            langUSER_AGENTge: langUSER_AGENTge || "Original",
+            language: language || "Original",
             size: formatFileSize(entry.size),
         }))
         .filter((stream) => stream.url.startsWith("http") && stream.tier);
@@ -102,11 +129,11 @@ function extractSubtitles(payload) {
         .filter((caption) => isObject(caption) && caption.url)
         .map((caption) => {
             const path = String(caption.url);
-            const langUSER_AGENTge = String(caption.lang || caption.name || "Unknown");
+            const language = String(caption.lang || caption.name || "Unknown");
             return {
                 url: path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/") ? path : `/${path}`}`,
-                langUSER_AGENTge,
-                name: String(caption.name || langUSER_AGENTge),
+                language,
+                name: String(caption.name || language),
             };
         })
         .slice(0, 40);
@@ -117,7 +144,7 @@ function mergeStreamGroups(groups) {
     groups.flat().forEach((stream) => {
         const key = stream.url.split("?")[0];
         const existing = streamsByUrl.get(key);
-        if (!existing || (existing.langUSER_AGENTge === "Original" && stream.langUSER_AGENTge !== "Original")) {
+        if (!existing || (existing.language === "Original" && stream.language !== "Original")) {
             streamsByUrl.set(key, stream);
         }
     });
@@ -125,14 +152,14 @@ function mergeStreamGroups(groups) {
 }
 
 function returnStream(stream, subtitles) {
-    const mainTitle = `${buildSortPrefix(stream.tier)}${PROVIDER} \u2022 ${stream.langUSER_AGENTge}`;
-    const qUSER_AGENTlityUp = `${stream.tier}P`;
-    const streamTitle = stream.size || stream.langUSER_AGENTge;
+    const mainTitle = `${buildSortPrefix(stream.tier)}${PROVIDER} \u2022 ${stream.language}`;
+    const qualityUp = `${stream.tier}P`;
+    const streamTitle = stream.size || stream.language;
     return {
         name: mainTitle,
         title: mainTitle,
         url: stream.url,
-        qUSER_AGENTlity: `${qUSER_AGENTlityUp} \u2022 ${streamTitle}`,
+        quality: `${qualityUp} \u2022 ${streamTitle}`,
         type: stream.url.includes(".m3u8") ? "hls" : "mp4",
         headers: S_HEADERS,
         ...(subtitles.length && { subtitles }),
@@ -147,18 +174,34 @@ async function getStreams(tmdbId, mediaType, season, episode) {
 
         const type = isTvShow ? "tv" : "movie";
         const query = isTvShow ? `se=${season}&ep=${episode}` : "";
-        const embedUrl = `${BASE_URL}/api/embed-tmdb/${contentId}?type=${type}${query && `&${query}`}`;
         const variantsUrl = `${BASE_URL}/api/variants-tmdb/${type}/${contentId}${query && `?${query}`}`;
+
+        // Token'i sayfadan al, embed'i cagir; needToken donerse token'i tazele.
+        let et = await fetchEmbedToken(contentId);
+        const embedBase = `${BASE_URL}/api/embed-tmdb/${contentId}?type=${type}${query && `&${query}`}`;
+        const embedUrlFor = (token) => token ? `${embedBase}&et=${encodeURIComponent(token)}` : embedBase;
 
         let embed = null;
         let variants = null;
-        for (let attempt = 0; attempt < 4 && !embed; attempt += 1) {
-            [embed, variants] = await Promise.all([fetchJson(embedUrl), fetchJson(variantsUrl)]);
+        let embedUrl = embedUrlFor(et);
+        for (let attempt = 0; attempt < 3 && !embed; attempt += 1) {
+            [embed, variants] = await Promise.all([fetchJson(embedUrlFor(et)), fetchJson(variantsUrl)]);
+            if (embed && embed.needToken) {
+                const fresh = await fetchEmbedToken(contentId);
+                if (!fresh || fresh === et) { embed = null; break; }
+                et = fresh;
+                embed = null;
+            }
         }
+        if (!embed) return [];
+        embedUrl = embedUrlFor(et);
 
         const dubGroups = await Promise.all(selectDubVariants(variants).map(async (variant) => {
             const dubUrl = `${embedUrl}&dub=${encodeURIComponent(variant.subjectId)}&dubdp=${encodeURIComponent(variant.detailPath)}`;
-            return extractStreams(await fetchJson(dubUrl), variant.langUSER_AGENTge);
+            const payload = await fetchJson(dubUrl);
+            return payload && payload.needToken
+                ? extractStreams(await fetchJson(embedUrlFor(await fetchEmbedToken(contentId)) + `&dub=${encodeURIComponent(variant.subjectId)}&dubdp=${encodeURIComponent(variant.detailPath)}`), variant.language)
+                : extractStreams(payload, variant.language);
         }));
 
         const subtitles = extractSubtitles(embed);
