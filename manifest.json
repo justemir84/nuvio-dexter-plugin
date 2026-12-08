@@ -1,6 +1,6 @@
 {
   "name": "Justelemir",
-  "version": "2.4.24",
+  "version": "2.4.25",
   "description": "Dexter.pw, KMMovies, YTS, VidCloud, NetMirror, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV, AniHub, justanime, Animexe, Anizium sağlayıcıları",
   "scrapers": [
     {
@@ -74,8 +74,8 @@
     {
       "id": "justnet",
       "name": "NetMirror",
-      "version": "1.0.0",
-      "description": "NetMirror (net79.cc); TMDB ID ile film ve dizi akışları, çoklu dilde ses varyantları ve kaynakta varsa altyazılar",
+      "version": "1.0.1",
+      "description": "NetMirror (net78.cc); TMDB ID ile film ve dizi akışları (720p+), çoklu dilde ses varyantları ve kaynakta varsa altyazılar",
       "filename": "providers/justnet.js",
       "supportedTypes": [
         "movie",
