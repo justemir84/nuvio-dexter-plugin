@@ -364,19 +364,6 @@
       "logo": "https://www.google.com/s2/favicons?domain=dizibal.org&sz=128"
     },
     {
-      "id": "filmekseni",
-      "name": "FilmEkseni",
-      "version": "1.0.3",
-      "description": "FilmEkseni.pro - film ve dizi (sezon/bolum); 1080p HLS, Turkce altyazi",
-      "filename": "providers/filmekseni.js",
-      "supportedTypes": ["movie", "tv"],
-      "enabled": true,
-      "hasSettings": false,
-      "formats": ["m3u8"],
-      "contentLanguage": ["tr"],
-      "logo": "https://www.google.com/s2/favicons?domain=filmekseni.pro&sz=128"
-    },
-    {
       "id": "dizifilm",
       "name": "DiziFilm",
       "version": "1.0.3",
