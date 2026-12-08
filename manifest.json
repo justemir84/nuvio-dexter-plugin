@@ -1,7 +1,7 @@
 {
   "name": "Justelemir",
   "version": "2.4.20",
-  "description": "Dexter.pw, KMMovies, YTS, VidCloud, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV, DiziBal, FilmEkseni, DiziFilm, DiziMom, JustFlix, AniHub, justanime, Animexe, Anizium sağlayıcıları",
+  "description": "Dexter.pw, KMMovies, YTS, VidCloud, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV, AniHub, justanime, Animexe, Anizium sağlayıcıları",
   "scrapers": [
     {
       "id": "dexterpw",
