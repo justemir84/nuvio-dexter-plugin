@@ -351,61 +351,6 @@
       ]
     },
     {
-      "id": "dizibal",
-      "name": "DiziBal",
-      "description": "dizibal.org - film ve diziler icin HLS kaynaklari (Turkce dublaj/altyazi)",
-      "version": "1.0.1",
-      "filename": "providers/dizibal.js",
-      "supportedTypes": ["movie", "tv"],
-      "enabled": true,
-      "hasSettings": false,
-      "formats": ["m3u8"],
-      "contentLanguage": ["tr"],
-      "logo": "https://www.google.com/s2/favicons?domain=dizibal.org&sz=128"
-    },
-    {
-      "id": "dizifilm",
-      "name": "DiziFilm",
-      "version": "1.0.3",
-      "description": "Dizifilm.life; film ve dizi, Vidmixi HLS, Türkçe dublaj/altyazı",
-      "filename": "providers/dizifilm.js",
-      "supportedTypes": [
-        "movie",
-        "tv"
-      ],
-      "enabled": true,
-      "hasSettings": false,
-      "formats": [
-        "m3u8"
-      ],
-      "contentLanguage": [
-        "tr",
-        "en"
-      ],
-      "logo": "https://www.google.com/s2/favicons?domain=dizifilm.life&sz=128"
-    },
-    {
-      "id": "dizimom",
-      "name": "DiziMom",
-      "description": "ddizimom.icu - film (/film/), dizi (/dizi/) ve anime (/anime/) sayfalarından HLS (m3u8) kaynakları, Türkçe altyazı/dublaj",
-      "version": "1.0.1",
-      "filename": "providers/dizimom.js",
-      "supportedTypes": [
-        "movie",
-        "tv"
-      ],
-      "enabled": true,
-      "hasSettings": false,
-      "formats": [
-        "m3u8"
-      ],
-      "contentLanguage": [
-        "tr",
-        "en"
-      ],
-      "logo": "https://www.google.com/s2/favicons?domain=ddizimom.icu&sz=128"
-    },
-    {
       "id": "justflix",
       "name": "JustFlix",
       "description": "JustFlix - TR dublaj ve orijinal ses, TR/EN altyazılı dizi kaynakları",
