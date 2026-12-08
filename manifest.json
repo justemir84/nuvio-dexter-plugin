@@ -1,6 +1,6 @@
 {
   "name": "Justelemir",
-  "version": "2.4.22",
+  "version": "2.4.23",
   "description": "Dexter.pw, KMMovies, YTS, VidCloud, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV, AniHub, justanime, Animexe, Anizium sağlayıcıları",
   "scrapers": [
     {
@@ -93,7 +93,7 @@
     {
       "id": "popwatch",
       "name": "PopWatch",
-      "version": "1.0.7",
+      "version": "1.1.0",
       "description": "Kendi scraper ağı (7 kaynak); film + dizi, SRT altyazı",
       "filename": "providers/popwatch.js",
       "supportedTypes": [
