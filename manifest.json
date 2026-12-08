@@ -1,6 +1,6 @@
 {
   "name": "Justelemir",
-  "version": "2.4.18",
+  "version": "2.4.19",
   "description": "Dexter.pw, KMMovies, YTS, VidCloud, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV, DiziBal, FilmEkseni, DiziFilm, DiziMom, JustFlix, AniHub, justanime, Animexe, Anizium sağlayıcıları",
   "scrapers": [
     {
@@ -131,7 +131,7 @@
     {
       "id": "vidrift",
       "name": "VidRift",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "Orion altyapısı; HEVC HLS, çok dilli dublaj seçenekleri",
       "filename": "providers/vidrift.js",
       "supportedTypes": [
