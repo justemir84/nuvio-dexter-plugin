@@ -351,26 +351,6 @@
       ]
     },
     {
-      "id": "justflix",
-      "name": "JustFlix",
-      "description": "JustFlix - TR dublaj ve orijinal ses, TR/EN altyazılı dizi kaynakları",
-      "version": "1.2.0",
-      "filename": "providers/justflix.js",
-      "supportedTypes": [
-        "tv"
-      ],
-      "enabled": true,
-      "hasSettings": false,
-      "formats": [
-        "m3u8"
-      ],
-      "contentLanguage": [
-        "tr",
-        "en"
-      ],
-      "logo": "https://www.google.com/s2/favicons?domain=diziyou.love&sz=128"
-    },
-    {
       "id": "anihub",
       "name": "AniHub",
       "version": "1.0.0",
