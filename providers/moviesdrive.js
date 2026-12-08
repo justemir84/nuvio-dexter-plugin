@@ -1,53 +1,45 @@
 /**
  * moviesdrive - MoviesDrive provider for Nuvio
  * Flow: TMDB -> MoviesDrive WordPress search -> post -> mdrive archive
- *       -> HubCloud -> generated R2/direct file link
+ *       -> HubCloud -> gamerxyt hubcloud.php -> gpdl (10Gbps) worker
+ *       -> cryptonewz dl.php -> dogrudan dosya linki (Google/R2).
+ * Domain sik degisir: remote aday + aday listesi wp-json ile dogrulanir
+ * (bayat remote domainin olu BASE'e dusmesi engellendi).
+ * Codec/dil bilgisi post basligi + HubCloud dosya adindan alinir; dil
+ * bilgisi yok ama dublaj/multi isareti varsa "Multi Language" yazilir.
  * Hermes-safe: Promise chains only, no async/await, no generators, no deps.
  */
 (function () {
   "use strict";
 
   // MoviesDrive alan adi sik degisiyor. Ilk calisan adres otomatik secilir.
-  var BASE = "https://new5.moviesdrive.cyou";
+  // NOT: Uzaktaki domains.json bayatlayabiliyor (olu domain donuyor); bu
+  // yuzden remote aday da digerleri gibi dogrulanir, gecemezse aday listesi
+  // denenir. Onceden dogrulama gecemeyen remote, olu BASE'e dusup tum
+  // adaylari atliyordu.
+  var BASE = "https://new6.moviesdrive.cyou";
   var DOMAINS_URL = "https://raw.githubusercontent.com/phisher98/TVVVV/refs/heads/main/domains.json";
-  var domainCache = { url: BASE, ts: 0 };
   function fetchLatestDomain() {
-    var now = Date.now();
-    if (now - domainCache.ts < 600000) return Promise.resolve(domainCache.url);
     return fetchTimeout(DOMAINS_URL, { headers: headers(BASE + "/", "application/json") }, 7000).then(function (res) {
-      return res.json().then(function (data) {
-        if (data && data.moviesdrive) {
-          var candidate = String(data.moviesdrive).replace(/\/+$/, "");
-          // Domain'in gercekten erisilebilir oldugunu dogrula (mobilde DNS/redirect farklari).
-          return fetchTimeout(candidate + "/wp-json/wp/v2/posts?per_page=1&_fields=link", {
-            headers: headers(candidate + "/", "application/json, text/plain, */*")
-          }, 7000).then(function (r) {
-            if (!r.ok) return domainCache.url;
-            return r.text().then(function (t) {
-              try { if (!Array.isArray(JSON.parse(t))) return domainCache.url; } catch (e) { return domainCache.url; }
-              domainCache.url = candidate;
-              domainCache.ts = now;
-              console.log("[MoviesDrive] Domain (remote): " + domainCache.url);
-              return domainCache.url;
-            });
-          }).catch(function () { return domainCache.url; });
-        }
-        return domainCache.url;
-      });
-    }).catch(function () { return domainCache.url; });
+      return res.ok ? res.json() : null;
+    }, function () { return null; }).then(function (data) {
+      return data && data.moviesdrive ? String(data.moviesdrive).replace(/\/+$/, "") : "";
+    }, function () { return ""; });
   }
   var BASE_CANDIDATES = [
-    BASE,
+    "https://new6.moviesdrive.cyou",
     "https://new5.moviesdrive.cyou",
-    "https://moviesdrives.bid",
+    "https://new7.moviesdrive.cyou",
+    "https://new8.moviesdrive.cyou",
     "https://new1.moviesdrive.cyou",
+    "https://moviesdrives.bid",
+    "https://moviesdrives.mov",
+    "https://moviedrive.org",
     "https://new6.moviesdrive.beer",
     "https://new7.moviesdrive.beer",
     "https://new8.moviesdrive.beer",
     "https://new9.moviesdrive.beer",
     "https://new10.moviesdrive.beer",
-    "https://moviesdrives.bid",
-    "https://moviedrive.org",
     "https://new3.moviesdrive.beer",
     "https://new2.moviesdrive.beer",
     "https://new1.moviesdrive.beer"
@@ -141,45 +133,49 @@
     return m ? m[1] : "";
   }
 
+  // Alan adini dogrula: wp-json yaniti dizi olmali. Yönlendirme varsa
+  // gercek (final) origin'i dondurur.
+  function tryDomain(candidate) {
+    var url = candidate + "/wp-json/wp/v2/posts?per_page=1&_fields=link";
+    return fetchTimeout(url, {
+      headers: headers(candidate + "/", "application/json, text/plain, */*")
+    }, 7000).then(function (res) {
+      if (!res.ok) return null;
+      return res.text().then(function (text) {
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) { return null; }
+        if (!Array.isArray(data)) return null;
+        var link = data[0] && data[0].link;
+        return originOf(res.url) || originOf(link) || candidate;
+      });
+    }, function () { return null; });
+  }
+
   // Alan adi degistiginde yonlendirmeyi takip edip BASE'i gunceller.
   function resolveBase() {
     if (baseReady) return Promise.resolve(BASE);
 
     return fetchLatestDomain().then(function (remote) {
-      if (remote) {
-        BASE = remote.replace(/\/+$/, "");
-        baseReady = true;
-        console.log("[MoviesDrive] Base (remote) " + BASE);
-        return BASE;
+      var ordered = [];
+      function push(c) {
+        c = String(c || "").replace(/\/+$/, "");
+        if (c && ordered.indexOf(c) === -1) ordered.push(c);
       }
+      push(remote);
+      BASE_CANDIDATES.forEach(push);
       var chain = Promise.resolve(null);
-      BASE_CANDIDATES.forEach(function (candidate) {
+      ordered.forEach(function (candidate) {
         chain = chain.then(function (found) {
           if (found) return found;
-          var url = candidate + "/wp-json/wp/v2/posts?per_page=1&_fields=link";
-          return fetchTimeout(url, {
-            headers: headers(candidate + "/", "application/json, text/plain, */*")
-          }, 7000).then(function (res) {
-            return res.text().then(function (text) {
-              var data = null;
-              try { data = JSON.parse(text); } catch (e) { return null; }
-              if (!Array.isArray(data)) return null;
-              var link = data[0] && data[0].link;
-              var origin = originOf(res.url) || originOf(link) || candidate;
-              if (!origin) return null;
-              BASE = origin;
-              baseReady = true;
-              console.log("[MoviesDrive] Base " + BASE);
-              return BASE;
-            });
-          }).catch(function () { return null; });
+          return tryDomain(candidate);
         });
       });
-      return chain.then(function (found) {
-        if (found) return found;
-        console.log("[MoviesDrive] Base fallback " + BASE);
-        return BASE;
-      });
+      return chain;
+    }).then(function (found) {
+      if (found) BASE = found;
+      baseReady = true;
+      console.log("[MoviesDrive] Base " + BASE);
+      return BASE;
     });
   }
 
@@ -342,8 +338,10 @@
       var name = LANG_NAMES[m[1].toLowerCase()];
       if (name && out.indexOf(name) === -1) out.push(name);
     }
-    if (/\bmulti(?:[.\s-]*audio)?\b/i.test(raw) && out.indexOf("Multi Audio") === -1) out.push("Multi Audio");
-    if (/dual\s*audio/i.test(raw) && out.indexOf("Dual Audio") === -1) out.push("Dual Audio");
+    // Belirli diller bulunamadiysa ama dublaj/multi bilgisi varsa genel etiket.
+    if (!out.length && /\b(?:multi|dual)\b/i.test(raw) && /\b(?:audio|language|dubbed|subtitles?)\b/i.test(raw)) {
+      return "Multi Language";
+    }
     return out.join(", ");
   }
 
@@ -424,6 +422,17 @@
     };
   }
 
+  function unionLangs(a, b) {
+    var out = [];
+    [a, b].forEach(function (s) {
+      String(s || "").split(",").forEach(function (x) {
+        x = x.trim();
+        if (x && out.indexOf(x) === -1) out.push(x);
+      });
+    });
+    return out.join(", ");
+  }
+
   function mergeMeta(base, extra) {
     if (!extra) return base;
     return {
@@ -434,7 +443,7 @@
       hdr: extra.hdr || base.hdr,
       audio: extra.audio || base.audio,
       size: base.size || extra.size,
-      langs: base.langs || extra.langs
+      langs: unionLangs(base.langs, extra.langs)
     };
   }
 
@@ -449,6 +458,8 @@
   function cleanFileName(name) {
     name = stripTags(name).replace(/\s+/g, " ").trim();
     name = name.replace(/\s*[-–—:]?\s*\[[^\]]*moviesdrive[^\]]*\]\s*[-–—:]?\s*/gi, "");
+    name = name.replace(/^\[\[[^\]]*\]\]\s*/, "");
+    name = name.replace(/^[\]\s]+/, "");
     name = name.replace(/^copy\s+of\s+/i, "");
     name = name.replace(/\.{2,}/g, ".");
     return name;
@@ -677,12 +688,107 @@
     var m;
     while ((m = re.exec(html)) !== null) {
       var url = decodeEntities(m[1]);
-      if (!/\/archive\/\d+/i.test(url) && !isHubDriveUrl(url)) continue;
+      var isSearch = /search-recover\.php/i.test(url);
+      if (!/\/archive\/\d+/i.test(url) && !isHubDriveUrl(url) && !isSearch) continue;
       var anchor = stripTags(m[2]);
       var context = lastLineBefore(html, m.index);
-      out.push({ url: url, anchor: anchor, context: context, index: m.index });
+      out.push({
+        url: url, anchor: anchor, context: context, index: m.index,
+        kind: isSearch ? "search" : (isHubDriveUrl(url) ? "hub" : "archive")
+      });
     }
     return out;
+  }
+
+  function b64decode(s) {
+    try { if (typeof atob === "function") return atob(String(s || "")); } catch (e) { /* yok */ }
+    return "";
+  }
+
+  function searchRecoverParams(url) {
+    var fromAc = decodeParam(url, "from_ac");
+    var qRaw = decodeParam(url, "q");
+    var qDec = "";
+    if (qRaw && /^[A-Za-z0-9+/=_-]+$/.test(qRaw)) {
+      var dec = b64decode(qRaw.replace(/-/g, "+").replace(/_/g, "/"));
+      if (dec && /[\x20-\x7e]/.test(dec)) qDec = dec;
+    }
+    return { fromAc: fromAc, qDecoded: qDec };
+  }
+
+  // Search-recover hit'lerinden kalite/boyut/bolum bilgisine en uygununu sec.
+  function pickHit(hits, info, cand, season, episode, isTv) {
+    var best = null;
+    var bestScore = -1e9;
+    var qWords = queryWords(info.title);
+    (hits || []).forEach(function (hit) {
+      if (!hit || !hit.url) return;
+      var hm = parseMeta(hit.file_name || "", "Auto");
+      var score = 0;
+      if (cand.meta.quality && cand.meta.quality !== "Auto" && hm.quality === cand.meta.quality) score += 50;
+      else if (cand.meta.quality && cand.meta.quality !== "Auto" && hm.quality !== "Auto") score -= 25;
+      var wantSize = sizeInMb(cand.meta.size || "");
+      var hitSize = sizeInMb(hit.size || "");
+      if (wantSize > 0 && hitSize > 0) {
+        var ratio = Math.abs(hitSize - wantSize) / wantSize;
+        if (ratio <= 0.12) score += 40;
+        else if (ratio <= 0.3) score += 15;
+      }
+      var normName = " " + normalize(hit.file_name || "") + " ";
+      var hitsW = 0;
+      qWords.forEach(function (w) { if (normName.indexOf(" " + w + " ") !== -1) hitsW++; });
+      var cov = qWords.length ? hitsW / qWords.length : 0;
+      score += Math.round(cov * 30);
+      if (cov < 0.5) score -= 60;
+      if (isTv) {
+        var em = String(hit.file_name || "").match(/s(\d{1,2})e(\d{1,3})/i);
+        if (em) {
+          if (parseInt(em[2], 10) === (parseInt(episode, 10) || 1) &&
+              parseInt(em[1], 10) === (parseInt(season, 10) || 1)) score += 60;
+          else score -= 1000;
+        }
+      }
+      if (score > bestScore) { bestScore = score; best = hit; }
+    });
+    return bestScore > 0 ? best : null;
+  }
+
+  function resolveSearchRecover(info, cand, season, episode) {
+    var isTv = info.mediaType === "tv";
+    var params = searchRecoverParams(cand.url);
+    var baseM = String(cand.url).match(/^(https?:\/\/[^/]+\/drive\/search-recover\.php)/i);
+    if (!baseM) return Promise.resolve(null);
+    var apiBase = baseM[1];
+    var queries = [];
+    function addQ(q) {
+      q = String(q || "").replace(/\s+/g, " ").trim();
+      if (q && queries.indexOf(q) === -1) queries.push(q);
+    }
+    if (isTv) addQ(info.title + " S" + pad2(season) + "E" + pad2(episode));
+    addQ(info.title);
+    addQ(params.qDecoded);
+
+    var chain = Promise.resolve(null);
+    queries.forEach(function (q) {
+      chain = chain.then(function (found) {
+        if (found) return found;
+        var u = apiBase + "?api=search&q=" + encodeURIComponent(q) + "&page=1&from_ac=" + encodeURIComponent(params.fromAc || "");
+        return fetchTimeout(u, { headers: headers(cand.url, "application/json") }, 9000)
+          .then(function (r) { return r.ok ? r.json() : null; }, function () { return null; })
+          .then(function (j) {
+            if (!j || !j.hits || !j.hits.length) return null;
+            var hit = pickHit(j.hits, info, cand, season, episode, isTv);
+            if (!hit) return null;
+            var hitMeta = parseMeta(hit.file_name || "", "Auto");
+            var merged = mergeMeta(enrichMetaFromTitle(cand.meta, hit.file_name || ""), hitMeta);
+            return resolveHubcloud(hit.url, apiBase).then(function (resolved) {
+              if (!resolved) return null;
+              return makeStream(info, merged, resolved, season, episode);
+            });
+          });
+      });
+    });
+    return chain;
   }
 
   function sourceRank(label) {
@@ -693,7 +799,19 @@
     return 1;
   }
 
-  function buildMovieCandidates(content) {
+  // Post basligindaki dil/kaynak/codec bilgisini aday meta'sina tamamla
+  // (buton metinleri genelde sadece kalite+boyut icerir).
+  function enrichMetaFromTitle(meta, postTitle) {
+    if (!postTitle) return meta;
+    meta.langs = unionLangs(meta.langs, parseLangs(postTitle));
+    if (!meta.source) meta.source = detectSource(postTitle);
+    if (!meta.codec) meta.codec = detectCodec(postTitle);
+    if (!meta.audio) meta.audio = detectAudio(postTitle);
+    if (!meta.hdr) meta.hdr = detectHdr(postTitle);
+    return meta;
+  }
+
+  function buildMovieCandidates(content, postTitle) {
     var links = extractArchiveLinks(content);
     var seen = {};
     var out = [];
@@ -703,8 +821,8 @@
       if (seen[link.url]) return;
       seen[link.url] = true;
       var anchorQuality = detectQuality(link.anchor);
-      var meta = parseMeta(label, anchorQuality);
-      out.push({ url: link.url, label: label, meta: meta });
+      var meta = enrichMetaFromTitle(parseMeta(label, anchorQuality), postTitle);
+      out.push({ url: link.url, label: label, meta: meta, kind: link.kind });
     });
     out.sort(function (a, b) {
       var d = qualityRank(b.meta.quality) - qualityRank(a.meta.quality);
@@ -716,7 +834,7 @@
     return out;
   }
 
-  function buildTvGroups(content, season, episode) {
+  function buildTvGroups(content, season, episode, postTitle) {
     var links = extractArchiveLinks(content);
     var wantedSeason = parseInt(season, 10) || 1;
     var wantedEpisode = parseInt(episode, 10) || 1;
@@ -729,7 +847,7 @@
       if (seen[link.url]) return;
       seen[link.url] = true;
 
-      var meta = parseMeta(label, detectQuality(link.anchor));
+      var meta = enrichMetaFromTitle(parseMeta(label, detectQuality(link.anchor)), postTitle);
       var sn = seasonNumbers(label);
       if (sn.length && sn.indexOf(wantedSeason) === -1) return;
 
@@ -740,9 +858,9 @@
 
       if (directEp) {
         if (directEp !== wantedEpisode) return;
-        all.push({ type: "direct", url: link.url, label: label, meta: meta, season: sn });
+        all.push({ type: "direct", url: link.url, label: label, meta: meta, season: sn, kind: link.kind });
       } else {
-        all.push({ type: "group", url: link.url, label: label, meta: meta, season: sn });
+        all.push({ type: "group", url: link.url, label: label, meta: meta, season: sn, kind: link.kind });
       }
     });
 
@@ -790,6 +908,9 @@
 
   function isFinalFileUrl(url) {
     if (!url) return false;
+    // dl.php ve workers.dev proxy'leri ara adimdir: tokenlari tek
+    // kullanimlik/oturum bagli olabilir, dogrudan final sayma.
+    if (/dl\.php|workers\.dev/i.test(url)) return false;
     if (/hubcloud|gamerxyt|gdflix|pixeldrain\.(?:com|dev)\/u\//i.test(url)) return false;
     if (/video-downloads\.googleusercontent\.com|drive\.google\.com\/uc\?/i.test(url)) return true;
     if (/pixeldrain\.(?:com|dev)\/api\/file\//i.test(url)) return true;
@@ -797,7 +918,7 @@
   }
 
   function decodeParam(url, name) {
-    var m = String(url || "").match(new RegExp("[?&]" + name + "=([^#]+)", "i"));
+    var m = String(url || "").match(new RegExp("[?&]" + name + "=([^&#]*)", "i"));
     if (!m) return "";
     try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
   }
@@ -812,7 +933,8 @@
     return "";
   }
 
-  function findFinalUrl(html) {
+  function findFinalUrl(html, base) {
+    base = base || BASE + "/";
     var candidates = [];
     var tagRe = /<a\b[^>]*>/gi;
     var m;
@@ -836,66 +958,144 @@
     if (gm) candidates.push(decodeEntities(gm[0]));
 
     for (var i = 0; i < candidates.length; i++) {
-      var url = absoluteUrl(candidates[i], BASE + "/");
+      var url = absoluteUrl(candidates[i], base);
+      var unwrapped = finalFromUrl(url);
+      if (unwrapped) return unwrapped;
       if (isFinalFileUrl(url)) return url;
     }
     return null;
   }
 
+  // Oncelik: fsl > gpdl (10Gbps) > dl.php > pixel > hubcloud.php > pixeldrain.
+  // PixelServer linkleri siklikla olu (404) oldugu icin en son sirada.
   function findNavUrl(html, base) {
+    var buckets = { fsl: "", gpdl: "", dlphp: "", pixel: "", hubphp: "", pixeldrain: "" };
     var tagRe = /<a\b[^>]*>/gi;
     var m;
-    var fallback = "";
     while ((m = tagRe.exec(html)) !== null) {
       var tag = m[0];
       var href = hrefFromTag(tag);
       if (!href) continue;
-      if (/\bid=["']fsl["']/i.test(tag)) return absoluteUrl(href, base);
-      if (/pixel\.hubcloud\.|cryptonewz\.online\/dl\.php|\/dl\.php\?link=/i.test(href)) {
-        return absoluteUrl(href, base);
-      }
-      if (/\bid=["']download["']/i.test(tag)) fallback = href;
-      else if (!fallback && /gamerxyt\.com\/hubcloud\.php|hubcloud\.php\?/i.test(href)) fallback = href;
-      else if (!fallback && /pixeldrain\.(?:com|dev)\/u\//i.test(href)) fallback = href;
+      if (/\bid=["']fsl["']/i.test(tag)) { if (!buckets.fsl) buckets.fsl = absoluteUrl(href, base); }
+      else if (/gpdl\.hubcloud\.mov\/\?id=/i.test(href)) { if (!buckets.gpdl) buckets.gpdl = absoluteUrl(href, base); }
+      else if (/cryptonewz\.online\/dl\.php|\/dl\.php\?link=/i.test(href)) { if (!buckets.dlphp) buckets.dlphp = absoluteUrl(href, base); }
+      else if (/pixel\.hubcloud\./i.test(href)) { if (!buckets.pixel) buckets.pixel = absoluteUrl(href, base); }
+      else if (/\bid=["']download["']/i.test(tag) || /hubcloud\.php\?/i.test(href)) { if (!buckets.hubphp) buckets.hubphp = absoluteUrl(href, base); }
+      else if (/pixeldrain\.(?:com|dev)\/u\//i.test(href)) { if (!buckets.pixeldrain) buckets.pixeldrain = absoluteUrl(href, base); }
     }
-    if (fallback) return absoluteUrl(fallback, base);
+    var picked = buckets.fsl || buckets.gpdl || buckets.dlphp || buckets.pixel || buckets.hubphp || buckets.pixeldrain;
+    if (picked) return picked;
 
-    var gm = String(html || "").match(/https?:\/\/[^"'\s<>]*(?:gamerxyt\.com\/hubcloud\.php|hubcloud\.php\?|pixel\.hubcloud\.[^"'\s<>]*)[^"'\s<>]*/i);
+    var gm = String(html || "").match(/https?:\/\/[^"'\s<>]*(?:gpdl\.hubcloud\.mov\/\?id=[^"'\s<>]*|gamerxyt\.com\/hubcloud\.php[^"'\s<>]*|hubcloud\.php\?[^"'\s<>]*|pixel\.hubcloud\.[^"'\s<>]*)[^"'\s<>]*/i);
     return gm ? decodeEntities(gm[0]) : null;
   }
 
+  // Manuel redirect ile tek adim cek. Dosya govdesini indirmeden
+  // Location zincirini takip etmek icin (gpdl -> worker -> dl.php -> dosya).
+  function fetchManual(url, ref) {
+    var hdrs = headers(ref);
+    // Dosya/proxy gorunumlu URL'lerde govdeyi indirme: ilk 1MB yeterli,
+    // tek kullanimlik tokenlari da tuketmeyelim.
+    if (/workers\.dev|\.(mkv|mp4|m4v|webm)(\?|$)/i.test(url)) hdrs.Range = "bytes=0-1048575";
+    return fetchTimeout(url, { headers: hdrs, redirect: "manual" }).then(function (res) {
+      var status = (res && res.status) || 0;
+      if (status >= 300 && status < 400) {
+        var loc = (res.headers && res.headers.get) ? (res.headers.get("location") || "") : "";
+        return { status: status, location: loc, text: "", url: url };
+      }
+      if (status === 0) {
+        // redirect:"manual" desteklenmiyor; takip eden istekle devam et.
+        return fetchPage(url, ref).then(function (p) {
+          return { status: 200, location: "", text: p.text, url: p.url };
+        }, function () { return null; });
+      }
+      if (status >= 400) return { status: status, location: "", text: "", url: url };
+      var ctype = (res.headers && res.headers.get) ? (res.headers.get("content-type") || "") : "";
+      if (status === 206 || /video|octet-stream|matroska/i.test(ctype)) {
+        try { if (res.body && res.body.cancel) res.body.cancel(); } catch (e) { /* yok */ }
+        return { status: status, location: "", text: "", url: (res && res.url) || url, binary: true };
+      }
+      return res.text().then(function (t) {
+        return { status: status, location: "", text: t, url: (res && res.url) || url };
+      }, function () { return null; });
+    }, function () { return null; });
+  }
+
+  // PixelDrain api/file linki canli mi? (olu dosya 404 doner)
+  function probePixeldrain(url, ref) {
+    return fetchTimeout(url, { headers: headers(ref), redirect: "manual" }, 8000).then(function (res) {
+      var st = (res && res.status) || 0;
+      if (st === 0) return true; // bilinmiyor, eski davranisla kabul et
+      return st < 400;
+    }, function () { return false; });
+  }
+
+  function isPixeldrainApi(url) {
+    return /pixeldrain\.(?:com|dev)\/api\/file\//i.test(String(url || ""));
+  }
+
   function resolveHubcloud(url, referer) {
-    var depth = 0;
     var visited = {};
 
-    function step(current, ref, inherited) {
-      if (!current || visited[current] || depth > 4) return Promise.resolve(null);
+    function finish(u, file) { return { url: u, file: file || null }; }
+
+    function step(current, ref, inherited, depth) {
+      if (!current || visited[current] || depth > 7) return Promise.resolve(null);
       visited[current] = true;
-      depth++;
 
-      if (isFinalFileUrl(current)) {
-        return Promise.resolve({ url: current, file: inherited || null });
-      }
+      if (isFinalFileUrl(current)) return Promise.resolve(finish(current, inherited));
       var direct = finalFromUrl(current);
-      if (direct) return Promise.resolve({ url: direct, file: inherited || null });
+      if (direct) {
+        if (isPixeldrainApi(direct)) {
+          return probePixeldrain(direct, ref).then(function (ok) {
+            return ok ? finish(direct, inherited) : null;
+          });
+        }
+        return Promise.resolve(finish(direct, inherited));
+      }
 
-      return fetchPage(current, ref).then(function (page) {
-        var html = page.text;
+      return fetchManual(current, ref).then(function (page) {
+        if (!page) return null;
+        if (page.location) {
+          var loc = absoluteUrl(page.location, current);
+          if (!loc || loc === current) return null;
+          var d2 = finalFromUrl(loc);
+          if (d2) {
+            if (isPixeldrainApi(d2)) {
+              return probePixeldrain(d2, current).then(function (ok) {
+                return ok ? finish(d2, inherited) : step(loc, current, inherited, depth + 1);
+              });
+            }
+            return finish(d2, inherited);
+          }
+          if (isFinalFileUrl(loc)) return finish(loc, inherited);
+          return step(loc, current, inherited, depth + 1);
+        }
+        if (page.binary) return finish(current, inherited);
+        if (page.status >= 400) return null;
+        var html = page.text || "";
         var file = parseHubMeta(html);
         if (inherited) {
           if (!file.size) file.size = inherited.size;
           if (!file.fileName) file.fileName = inherited.fileName;
           if (!file.meta) file.meta = inherited.meta;
         }
-        var finalUrl = findFinalUrl(html) || finalFromUrl(page.url);
-        if (finalUrl) return { url: finalUrl, file: file };
+        var fin = findFinalUrl(html, page.url || current) || finalFromUrl(page.url || current);
+        if (fin) {
+          if (isPixeldrainApi(fin)) {
+            return probePixeldrain(fin, page.url || current).then(function (ok) {
+              return ok ? finish(fin, file) : null;
+            });
+          }
+          return finish(fin, file);
+        }
         var next = findNavUrl(html, page.url || current);
-        if (next && next !== current) return step(next, page.url || current, file);
+        if (next && next !== current) return step(next, page.url || current, file, depth + 1);
         return null;
       });
     }
 
-    return step(url, referer, null).catch(function (err) {
+    return step(url, referer, null, 0).catch(function (err) {
       console.log("[MoviesDrive] HubCloud error: " + (err && err.message));
       return null;
     });
@@ -1005,6 +1205,7 @@
   }
 
   function resolveMovieCandidate(info, cand) {
+    if (cand.kind === "search") return resolveSearchRecover(info, cand);
     return fetchText(cand.url, BASE + "/").then(function (page) {
       var hub = isHubDriveUrl(cand.url) ? cand.url : findHubcloud(page);
       if (!hub) {
@@ -1080,27 +1281,39 @@
     });
   }
 
-  function resolveMovie(info, content) {
-    var candidates = buildMovieCandidates(content);
+  function dedupeStreams(list) {
+    var seen = {};
+    return (list || []).filter(function (s) {
+      if (!s || !s.url || seen[s.url]) return false;
+      seen[s.url] = true;
+      return true;
+    });
+  }
+
+  function resolveMovie(info, content, postTitle) {
+    var candidates = buildMovieCandidates(content, postTitle);
     var quals = candidates.map(function (c) { return c.meta.quality; });
     console.log("[MoviesDrive] " + candidates.length + " movie candidates (" + quals.join(", ") + ")");
     if (!candidates.length) return Promise.resolve([]);
     return resolveWithFallback(candidates, function (cand) {
       return resolveMovieCandidate(info, cand);
     }).then(function (streams) {
+      streams = dedupeStreams(streams);
       console.log("[MoviesDrive] Found " + streams.length + " streams");
       return qSort(streams);
     });
   }
 
-  function resolveTv(info, content, season, episode) {
-    var groups = buildTvGroups(content, season, episode);
+  function resolveTv(info, content, season, episode, postTitle) {
+    var groups = buildTvGroups(content, season, episode, postTitle);
     console.log("[MoviesDrive] " + groups.length + " tv groups for S" + season + "E" + episode);
     if (!groups.length) return Promise.resolve([]);
     return resolveWithFallback(groups, function (group) {
+      if (group.kind === "search") return resolveSearchRecover(info, group, season, episode);
       if (group.type === "direct") return resolveDirectTv(info, group, season, episode);
       return resolveTvGroup(info, group, season, episode);
     }).then(function (streams) {
+      streams = dedupeStreams(streams);
       console.log("[MoviesDrive] Found " + streams.length + " streams");
       return qSort(streams);
     });
@@ -1127,8 +1340,9 @@
         return fetchPost(post).then(function (full) {
           var content = full.content && full.content.rendered ? full.content.rendered : "";
           if (!content) return [];
-          if (type === "tv") return resolveTv(info, content, season, episode);
-          return resolveMovie(info, content);
+          var postTitle = full.title && full.title.rendered ? decodeEntities(full.title.rendered) : "";
+          if (type === "tv") return resolveTv(info, content, season, episode, postTitle);
+          return resolveMovie(info, content, postTitle);
         });
       });
     }).catch(function (err) {
