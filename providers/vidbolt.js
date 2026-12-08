@@ -1,13 +1,21 @@
 /**
  * vidbolt - VidBolt (vidbolt.xyz) saglayicisi - Nuvio
- * Akis: TMDB -> /api/resolve?type={movie|tv}&id=..[&season=..&episode=..] JSON
+ * Akis (site yenilendi): once resmi player sayfasi
+ *   (/movie/{tmdbId} veya /tv/{tmdbId}/{season}/{episode}) iframe baglaminda
+ *   (Sec-Fetch-Dest: iframe) cekilir; sayfadaki pencere degiskeni
+ *   __vbTok bir kerelik degil, kisa omurlu oturum token'idir. Sonra
+ *   /api/resolve?type={movie|tv}&id=..[&season=..&episode=..][&prefer=<sunucu>]
+ *   JSON istekleri x-vb-token basligiyla (ayni token tum sunucu isteklerinde
+ *   yeniden kullanilabilir) ve Sec-Fetch-* (cors/same-origin) basliklariyla
+ *   atilir. Sec-Fetch basliklari olmadan Cloudflare /api/resolve'a 403
+ *   donuyor; token olmadan da istekler 429'a (hiz siniri) takiliyor.
  *   -> stream.sources[] -> HLS master (1080p/720p/480p + coklu ses + altyazi)
  *   -> medya istekleri Referer: https://vidbolt.xyz/ ile cekilir.
- * Sunucular: orion (img.rousav.tech), quantum/vega (proxy.vidbolt.xyz),
- *   callisto (dash-hls-bridge workers -> sacdn h265). Tum sunucular paralel
- *   denenir; sonuclar tek listede birlestirilir (bos/erisilemez sunucu varsa
- *   digerleri yine gorunur). Yedekli: bos donerse sirasiyla quantum -> vega ->
- *   callisto -> fastva denenir.
+ * Sunucular: orion (img.rousav.tech), quantum/vega/dracula (proxy.vidbolt.xyz),
+ *   callisto (macdn MP4), luna (stream.vidbolt.xyz), stray (stray.vidbolt.xyz).
+ *   Tum sunucular paralel denenir; sonuclar tek listede birlestirilir
+ *   (bos/erisilemez sunucu varsa digerleri yine gorunur). Sayfadan token
+ *   alinamazsa resolve'lar tokensiz (yalniz Sec-Fetch ile) denenir.
  * Kaynak dili: callisto kaynaklari "language" alanini doner; orion tek master
  *   icinde EXT-X-MEDIA ile coklu ses/altyazi tasir, gercek dil listesi baslığa
  *   yazilir. Orijinal/Ingilizce kaynak kosulsuz ilk sirada gosterilir; "mirror"
@@ -24,7 +32,7 @@
   var TMDB_KEY = "90b2cae8d7161e8ba0f3836240d7d352";
   var TIMEOUT = 12000;
   var MAX_STREAMS = 12;
-  var PREFERS = ["quantum", "vega", "callisto", "orion", "fastva"];
+  var PREFERS = ["quantum", "vega", "callisto", "orion", "luna", "dracula", "stray"];
   // Bu dillerdeki kaynaklar listede gosterilmez (kucuk harf; " sub" eki yok sayilir).
   // Bos dizi = filtre yok.
   var HIDE_LANGS = ["tamil", "hindi", "arabic", "kannada", "malayalam", "indonesian", "indonesia", "portuguese", "portugues", "português", "kurdish", "kurd", "telugu", "russian", "русский", "rus"];
@@ -61,10 +69,34 @@
     return 0.5;
   }
 
-  function resolve(qs) {
-    return fetchTimeout(RESOLVE + "?" + qs, {
-      headers: { "User-Agent": UA, Accept: "application/json", Referer: REF }
-    }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; });
+  // Resmi player sayfasi yolu: /movie/{id} veya /tv/{id}/{season}/{episode}.
+  function playerPath(isTv, tmdbId, s, e) {
+    return isTv ? "/tv/" + tmdbId + "/" + s + "/" + e : "/movie/" + tmdbId;
+  }
+
+  // Player sayfasindaki kisa omurlu __vbTok degerini cek. Sayfa yalniz
+  // iframe/same-origin baglaminda (Sec-Fetch-Dest: iframe) 200 doner;
+  // dogrudan gezinmede site 404 dondurur. Basarisizsa "" doner (tokensiz dene).
+  function fetchToken(isTv, tmdbId, s, e) {
+    return fetchTimeout(SITE + playerPath(isTv, tmdbId, s, e), {
+      headers: {
+        "User-Agent": UA, Referer: REF,
+        "Sec-Fetch-Dest": "iframe", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Site": "same-origin"
+      }
+    }).then(function (r) { return r.ok ? r.text() : ""; }, function () { return ""; }).then(function (txt) {
+      var m = String(txt || "").match(/__vbTok="([^"]+)"/);
+      return m ? m[1] : "";
+    }, function () { return ""; });
+  }
+
+  function resolve(qs, tok) {
+    var headers = {
+      "User-Agent": UA, Accept: "application/json", Referer: REF,
+      "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Site": "same-origin"
+    };
+    if (tok) headers["x-vb-token"] = tok;
+    return fetchTimeout(RESOLVE + "?" + qs, { headers: headers })
+      .then(function (r) { return r.ok ? r.json() : null; }, function () { return null; });
   }
 
   function sourcesOf(j) {
@@ -139,11 +171,15 @@
     var qs = "type=" + (isTv ? "tv" : "movie") + "&id=" + tmdbId + (isTv ? "&season=" + s + "&episode=" + e : "");
     var display = "";
 
-    // Varsayilan resolve + tum prefer sunuculari paralel denenir.
-    var tasks = [resolve(qs)].concat(PREFERS.map(function (p) { return resolve(qs + "&prefer=" + p); }));
-    tasks.push(tmdbLookup(tmdbId, isTv));
+    // Once player sayfasindan taze token alinir (TMDB lookup paralel gider);
+    // varsayilan resolve + tum prefer sunuculari ayni token'la paralel denenir.
+    var tmdbP = tmdbLookup(tmdbId, isTv);
 
-    return pAll(tasks).then(function (results) {
+    return fetchToken(isTv, tmdbId, s, e).then(function (tok) {
+      var tasks = [resolve(qs, tok)].concat(PREFERS.map(function (p) { return resolve(qs + "&prefer=" + p, tok); }));
+      tasks.push(tmdbP);
+      return pAll(tasks);
+    }).then(function (results) {
       var info = (results[results.length - 1] && results[results.length - 1].ok) ? results[results.length - 1].v : null;
       if (info) {
         display = info.title || info.name || "";
@@ -190,11 +226,12 @@
       });
       entries = visibleEntries;
 
-      // Sadece 1080p ve ustu (Auto korunur; 480/720 elenir).
+      // Sadece 1080p ve ustu (Auto korunur; 480/720 elenir). Tum kaynaklar
+      // dusuk kaliteliyse hic yok yerine en iyileri gosterilir.
       var highEntries = entries.filter(function (en) {
         return /^auto$/i.test(String(en.q || "")) || qRank(en.q) >= 3;
       });
-      entries = highEntries;
+      if (highEntries.length) entries = highEntries;
 
       // Orijinal/Ingilizce kaynak kosulsuz ilk sirada (kaliteden bagimsiz);
       // sonra kalite, sonra kaynak sirasi. Ilk satir her zaman orijinal olsun.
