@@ -1,6 +1,6 @@
 {
   "name": "Justelemir",
-  "version": "2.4.26",
+  "version": "2.4.27",
   "description": "Dexter.pw, KMMovies, YTS, VidCloud, NetMirror, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV, AniHub, justanime, Animexe, Anizium sağlayıcıları",
   "scrapers": [
     {
@@ -91,27 +91,6 @@
         "en",
         "hi"
       ]
-    },
-    {
-      "id": "netmirror",
-      "name": "NetMirror",
-      "version": "1.0.0",
-      "description": "NetMirror (netmirror.gg tanitim sayfasi -> net11.cc uygulamasi) NewTV API zinciri; checknewtv kesfi, TMDB baslik arama + post baslik/yil dogrulama, film ve dizi HLS master, coklu ses (TR dublaj tespiti) ve altyazi rendisyonlari. Site HTML'i Cloudflare verify2 arkasinda oldugu icin kazinmaz.",
-      "filename": "providers/netmirror.js",
-      "supportedTypes": [
-        "movie",
-        "tv"
-      ],
-      "enabled": true,
-      "hasSettings": false,
-      "formats": [
-        "m3u8"
-      ],
-      "contentLanguage": [
-        "tr",
-        "en"
-      ],
-      "logo": "https://www.google.com/s2/favicons?domain=netmirror.gg&sz=128"
     },
     {
       "id": "moviesapi",
