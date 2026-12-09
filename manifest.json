@@ -1,6 +1,6 @@
 {
   "name": "Justelemir",
-  "version": "2.4.29",
+  "version": "2.4.30",
   "description": "Dexter.pw, KMMovies, YTS, VidCloud, NetMirror, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV sağlayıcıları",
   "scrapers": [
     {
@@ -75,7 +75,7 @@
       "id": "justnet",
       "name": "NetMirror",
       "version": "1.0.1",
-      "description": "NetMirror (net78.cc); TMDB ID ile film ve dizi akışları (720p+), çoklu dilde ses varyantları ve kaynakta varsa altyazılar",
+      "description": "NetMirror  TMDB ID ile film ve dizi akışları (720p+), çoklu dilde ses varyantları ve kaynakta varsa altyazılar",
       "filename": "providers/justnet.js",
       "supportedTypes": [
         "movie",
@@ -96,7 +96,7 @@
       "id": "soryn",
       "name": "NetMirror",
       "version": "3.4.0",
-      "description": "NetMirror (net11.cc/NewTV uygulaması); otp.php usertoken ile imzalı HLS master, film ve dizi. İmzasız isteklerde sunucunun döndürdüğü abuse videosu in=unknown kontrolüyle elenir.",
+      "description": "NetMirror otp.php usertoken ile imzalı HLS master, film ve dizi. İmzasız isteklerde sunucunun döndürdüğü abuse videosu in=unknown kontrolüyle elenir.",
       "filename": "providers/soryn.js",
       "supportedTypes": [
         "movie",
