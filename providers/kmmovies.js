@@ -145,7 +145,7 @@
   }
 
   // 0 = eslesme yok; yuksek = daha iyi. Yil + sequel cezasi/bonusu dahili.
-  function titleScore(postTitle, title, year) {
+  function titleScore(postTitle, title, year, isTv) {
     var a = stripLeadingThe(normTitle(postTitle));
     var b = stripLeadingThe(normTitle(title));
     if (!a || !b || b.length < 3) return 0;
@@ -161,6 +161,10 @@
       var py = extractPostYear(postTitle, title);
       if (py) {
         if (ty >= py.y1 && ty <= py.y2) score += (py.y1 === py.y2 ? 25 : 15);
+        // TV sezon postlarinda parantezdeki yil sezonun yili olur ("S02 (2026)"),
+        // dizinin premiyer yili (2025) ile uyusmaz; cezayi guclu yerine hafif uygula.
+        // (Dexter: Resurrection S02 vakasi: -45 ile esik altinda kalip hic eslesmiyordu.)
+        else if (isTv && /\bS\d{1,2}\b/i.test(String(postTitle || ""))) score -= 5;
         else score -= 45;                                  // remake / farkli yil: guclu ceza
       } else {
         score -= 5;
@@ -273,17 +277,17 @@
       .catch(function () { return []; });
   }
 
-  function pickBestTitle(posts, title, year) {
+  function pickBestTitle(posts, title, year, isTv) {
     var best = null, bestScore = 0;
     for (var i = 0; i < posts.length; i++) {
-      var s = titleScore(posts[i].title, title, year);
+      var s = titleScore(posts[i].title, title, year, isTv);
       if (s > bestScore) { bestScore = s; best = posts[i].url; }
     }
     return bestScore >= 50 ? best : null;
   }
 
   var detailCache = {};
-  function searchDetailUrl(title, year) {
+  function searchDetailUrl(title, year, isTv) {
     var words = String(title).split(/[^A-Za-z0-9]+/).filter(function (w) { return w; });
     var queries = [];
     function addQuery(q) {
@@ -304,7 +308,7 @@
       .sort(function (a, b) { return b.length - a.length; });
     singles.slice(0, 2).forEach(function (w) { addQuery(w); });
 
-    var cacheKey = normTitle(title) + "|" + (year || "");
+    var cacheKey = normTitle(title) + "|" + (year || "") + "|" + (isTv ? "tv" : "movie");
     var cached = detailCache[cacheKey];
     if (cached && cached.url && Date.now() - cached.ts < 1800000) return Promise.resolve(cached.url);
 
@@ -313,10 +317,10 @@
       chain = chain.then(function (found) {
         if (found) return found;
         return searchWp(q).then(function (posts) {
-          var hit = pickBestTitle(posts, title, year);
+          var hit = pickBestTitle(posts, title, year, isTv);
           if (hit) return hit;
           return searchHtml(q).then(function (posts2) {
-            return pickBestTitle(posts2, title, year);
+            return pickBestTitle(posts2, title, year, isTv);
           });
         });
       });
@@ -329,7 +333,7 @@
 
   // --- detail page: collect w3 + episodes links with labels + season section ---
   function parseDetail(html, pageUrl) {
-    var out = { w3: [], episodes: [] };
+    var out = { w3: [], episodes: [], kmcloud: [] };
     // Season attribution: content tabs are data-type="episodes-N|combined-N|zip-N"
     // (N = 0-based section index). Page slug says which seasons it covers
     // (e.g. "breaking-bad-s01-s05-..."); map section index -> real season.
@@ -364,6 +368,20 @@
       } else {
         out.episodes.push({ url: url, label: label, quality: q, size: size, season: season });
       }
+    }
+    // Yeni sablon (or. Clayface): magiclinks yerine dogrudan one.kmcloud.lol/s/<id> kisaltmalari.
+    // Etiketler kalite/boyut/codec icerir ("1080p AMZN WEB-DL 264 6.03 GB").
+    var reKm = /<a[^>]+href="(https:\/\/[a-z0-9.-]*kmcloud\.[a-z]+\/s\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+    while ((m = reKm.exec(html)) !== null) {
+      var kurl = m[1].replace(/&amp;/g, "&");
+      if (seenLinks[kurl]) continue;
+      seenLinks[kurl] = 1;
+      var klabel = m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().substring(0, 120);
+      var kq = parseQuality(klabel + " " + kurl);
+      var ksize = "";
+      var ksm = klabel.match(/(\d+(?:\.\d+)?\s*(?:MB|GB))/i);
+      if (ksm) ksize = ksm[1];
+      out.kmcloud.push({ url: kurl, label: klabel, quality: kq, size: ksize, season: null });
     }
     return out;
   }
@@ -725,6 +743,51 @@
       .catch(function () { return []; });
   }
 
+  // --- kmcloud: /s/<id> kisaltma -> landing sayfasi/final dosya ---
+  // Not: host Cloudflare JS challenge arkasinda olabiliyor (403 "Just a moment");
+  // fetch tabanli cozum o durumda null doner, zorlamayiz.
+  function resolveKmcloud(km, referer) {
+    return fetchTimeout(km.url, { headers: headers(referer) }).then(function (r) {
+      if (!r || !r.ok) return null;
+      var finalUrl = String((r && r.url) || "");
+      var ct = "";
+      try { ct = r.headers.get("content-type") || ""; } catch (e) { ct = ""; }
+      // Final adres dogrudan dosyaysa govdeyi okuma (GB'lik akisi metin yapmayiz).
+      if (/video\/|octet-stream/i.test(ct)) {
+        try { if (r.body && r.body.cancel) r.body.cancel(); } catch (e2) {}
+        return (finalUrl && finalUrl !== km.url && isFileUrl(finalUrl)) ? finalUrl : null;
+      }
+      return r.text().then(function (html) {
+        var vm = html.match(/window\.VIDEO_URL\s*=\s*"([^"]+)"/);
+        if (vm) return vm[1];
+        var re = /href="(https?:\/\/[^"]+\.(?:mkv|mp4|webm)[^"]*)"/gi;
+        var a;
+        while ((a = re.exec(html)) !== null) {
+          var u = a[1].replace(/&amp;/g, "&");
+          if (isFileUrl(u)) return u;
+        }
+        if (finalUrl && finalUrl !== km.url && isFileUrl(finalUrl)) return finalUrl;
+        return null;
+      });
+    }).then(function (direct) {
+      return direct ? { url: direct, via: "KMCloud", quality: km.quality, size: km.size, label: km.label } : null;
+    }).catch(function () { return null; });
+  }
+
+  function resolveKmcloudList(list, referer) {
+    var picked = list.slice(0, MAX_W3);
+    var chain = Promise.resolve([]);
+    picked.forEach(function (km) {
+      chain = chain.then(function (acc) {
+        return resolveKmcloud(km, referer).then(function (got) {
+          if (got) acc.push(got);
+          return acc;
+        });
+      });
+    });
+    return chain;
+  }
+
   // --- tv: episodes page -> Episode N link ---
   function findEpisodeLink(html, episode) {
     var want = parseInt(episode, 10);
@@ -861,7 +924,7 @@
       ctx.title = info.title;
       ctx.year = info.year;
       console.log(tag + " TMDB: " + info.title + " (" + info.year + ")");
-      return ensureBase().then(function () { return searchDetailUrl(info.title, info.year); });
+      return ensureBase().then(function () { return searchDetailUrl(info.title, info.year, mediaType === "tv"); });
     }).then(function (detailUrl) {
       if (!detailUrl || typeof detailUrl !== "string") { console.log(tag + " No match on kmmovies"); return []; }
       ctx.detailUrl = detailUrl;
@@ -940,21 +1003,25 @@
           });
         });
       }
-      // movie: w3 links
-      if (!parsed.w3.length) { console.log(tag + " No w3 links"); return []; }
+      // movie: w3 links (yeni sablonda kmcloud kisaltmalari)
+      if (!parsed.w3.length && !parsed.kmcloud.length) { console.log(tag + " No w3/kmcloud links"); return []; }
       // prefer 4K first, then 1080p, 720p
       var order = { "2160p": 0, "1080p": 1, "1440p": 2, "720p": 3, "480p": 4, "HD": 5 };
       parsed.w3.sort(function (a, b) {
         return (order[a.quality] === undefined ? 5 : order[a.quality]) -
           (order[b.quality] === undefined ? 5 : order[b.quality]);
       });
-      return resolveW3List(parsed.w3, ctx.detailUrl, MAX_W3).then(function (found) {
+      function finishMovie(found) {
         var display = displayBase;
         var streams = dedupeStreams(qSort(found.map(function (f) {
           return makeStream(display, f.quality, f.url, f.via, f.size, f.label, ctx.detailUrl, null, audioTag(ctx.detailUrl));
         }))).slice(0, 10);
         console.log(tag + " Found " + streams.length + " streams");
         return streams;
+      }
+      return resolveW3List(parsed.w3, ctx.detailUrl, MAX_W3).then(function (found) {
+        if (found.length || !parsed.kmcloud.length) return finishMovie(found);
+        return resolveKmcloudList(parsed.kmcloud, ctx.detailUrl).then(finishMovie);
       });
     }).catch(function (err) {
       console.log(tag + " Error: " + (err && err.message));
