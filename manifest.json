@@ -1,6 +1,6 @@
 {
   "name": "Justelemir",
-  "version": "2.4.30",
+  "version": "2.4.31",
   "description": "Dexter.pw, KMMovies, YTS, VidCloud, NetMirror, MoviesAPI, PopWatch, Vidlove, VidRift, VidBolt, ThugTV, 123Movies, VixSrc, VidRock, 4KHDHub, 4KHD Club, MoviesDrive, UHDMovies, FrameX TV sağlayıcıları",
   "scrapers": [
     {
@@ -289,7 +289,7 @@
     {
       "id": "4khdhub",
       "name": "4KHDHub",
-      "version": "1.0.7",
+      "version": "1.1.0",
       "filename": "providers/4khdhub.js",
       "supportedTypes": [
         "movie",
